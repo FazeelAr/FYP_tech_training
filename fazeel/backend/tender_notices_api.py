@@ -7,6 +7,8 @@ from datetime import date, datetime
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+
+from fazeel.backend.documents_embeddings_api import router as documents_router
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Date, DateTime, Float, Integer, String, Text, create_engine, func, or_, true
 from sqlalchemy.exc import IntegrityError
@@ -99,6 +101,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Mount Week 4 documents, requirements extraction, embeddings & pgvector routes
+app.include_router(documents_router)
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -219,4 +224,5 @@ def delete_tender_notice(tender_id: int, db: Session = Depends(get_db)):
 
 
 
-uvicorn.run(app, port=8000)
+if __name__ == "__main__":
+    uvicorn.run(app, port=8000)
