@@ -1,4 +1,3 @@
-// Chapter 4: Nested Dashboard Layout (shared across /dashboard, /invoices, /customers)
 import SideNav from "@/app/ui/dashboard/sidenav";
 
 export default function Layout({
@@ -7,11 +6,11 @@ export default function Layout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="flex h-screen flex-col md:flex-row md:overflow-hidden">
+    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100 md:h-screen md:flex-row md:overflow-hidden">
       <div className="w-full flex-none md:w-64">
         <SideNav />
       </div>
-      <div className="grow p-6 md:overflow-y-auto md:p-12">{children}</div>
+      <div className="grow p-6 md:overflow-y-auto md:p-10">{children}</div>
     </div>
   );
 }

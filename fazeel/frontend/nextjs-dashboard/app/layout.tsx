@@ -3,8 +3,8 @@ import "@/app/globals.css";
 import { inter } from "@/app/ui/fonts";
 
 export const metadata: Metadata = {
-  title: "Next.js Dashboard (Chapters 1–5)",
-  description: "Basic Next.js Learn Dashboard App covering Chapters 1 to 5.",
+  title: "TenderPulse — Tender Readiness Dashboard",
+  description: "AI Tender Readiness and Response Platform (Chapters 1–5 & Walking Skeleton).",
 };
 
 export default function RootLayout({
@@ -13,8 +13,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} antialiased`}>{children}</body>
+    <html lang="en" className="dark">
+      <body className={`${inter.className} min-h-screen bg-slate-950 text-slate-100 antialiased`}>
+        {children}
+      </body>
     </html>
   );
 }

@@ -8,7 +8,9 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
+from fazeel.backend.clause_classifier_api import router as classifier_router
 from fazeel.backend.documents_embeddings_api import router as documents_router
+from fazeel.backend.walking_skeleton_api import router as skeleton_router
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Date, DateTime, Float, Integer, String, Text, create_engine, func, or_, true
 from sqlalchemy.exc import IntegrityError
@@ -104,6 +106,12 @@ app.add_middleware(
 
 # Mount Week 4 documents, requirements extraction, embeddings & pgvector routes
 app.include_router(documents_router)
+
+# Mount Week 5 Claude API four-outcome clause classifier routes
+app.include_router(classifier_router)
+
+# Mount Week 6 Walking Skeleton (auth, Celery upload, polling, Stripe test checkout)
+app.include_router(skeleton_router)
 
 
 def get_db() -> Generator[Session, None, None]:
