@@ -1,0 +1,10 @@
+.git
+.venv
+.env
+__pycache__
+*.pyc
+*.pyo
+node_modules
+.next
+fazeel/frontend
+fazeel/backend/uploads

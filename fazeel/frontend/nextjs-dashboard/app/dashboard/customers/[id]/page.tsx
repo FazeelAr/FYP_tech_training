@@ -21,7 +21,6 @@ export default async function CustomerDetailPage({
 }) {
   const { id } = await params;
 
-  // Parallel data fetching for customer profile and related invoices
   const [customer, customerInvoices] = await Promise.all([
     fetchCustomerById(id),
     fetchInvoicesByCustomer(id),
@@ -35,38 +34,38 @@ export default async function CustomerDetailPage({
     <main>
       <Link
         href="/dashboard/customers"
-        className="mb-4 inline-block text-sm font-medium text-blue-600 hover:underline"
+        className="mb-4 inline-block text-sm font-medium text-sky-400 hover:text-sky-300 hover:underline"
       >
         &larr; Back to Customers
       </Link>
 
-      <div className="mb-8 rounded-lg border border-gray-200 bg-white p-6">
-        <h1 className={`${lusitana.className} text-2xl font-bold md:text-3xl`}>
+      <div className="mb-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
+        <h1 className={`${lusitana.className} text-2xl font-bold text-white md:text-3xl`}>
           {customer.name}
         </h1>
-        <p className="mt-1 text-gray-600">{customer.organization}</p>
-        <p className="mt-2 text-sm text-gray-500">{customer.email}</p>
+        <p className="mt-1 text-slate-300">{customer.organization}</p>
+        <p className="mt-2 text-sm text-slate-400">{customer.email}</p>
       </div>
 
-      <h2 className={`${lusitana.className} mb-3 text-xl font-bold`}>
+      <h2 className={`${lusitana.className} mb-3 text-xl font-bold text-white`}>
         Invoices ({customerInvoices.length})
       </h2>
 
       {customerInvoices.length === 0 ? (
-        <p className="text-sm text-gray-500">No invoices for this customer yet.</p>
+        <p className="text-sm text-slate-400">No invoices for this customer yet.</p>
       ) : (
-        <div className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white">
+        <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900">
           {customerInvoices.map((invoice) => (
             <Link
               key={invoice.id}
               href={`/dashboard/invoices/${invoice.id}`}
-              className="flex items-center justify-between px-4 py-3 hover:bg-gray-50"
+              className="flex items-center justify-between px-4 py-3 hover:bg-slate-800/70"
             >
               <div>
-                <p className="font-mono text-sm font-medium text-blue-600">
+                <p className="font-mono text-sm font-medium text-sky-400">
                   {invoice.id}
                 </p>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-slate-400">
                   {invoice.date} &middot; {invoice.description}
                 </p>
               </div>
@@ -74,15 +73,16 @@ export default async function CustomerDetailPage({
                 <span
                   className={clsx(
                     "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
-                    {
-                      "bg-green-100 text-green-700": invoice.status === "paid",
-                      "bg-gray-100 text-gray-600": invoice.status === "pending",
-                    }
+                    invoice.status === "paid"
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-slate-700/60 text-slate-300"
                   )}
                 >
                   {invoice.status}
                 </span>
-                <span className="font-medium">{formatCurrency(invoice.amount)}</span>
+                <span className="font-medium text-slate-100">
+                  {formatCurrency(invoice.amount)}
+                </span>
               </div>
             </Link>
           ))}

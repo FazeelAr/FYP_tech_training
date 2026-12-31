@@ -1,6 +1,5 @@
 "use client";
 
-// Chapter 5: Navigating Between Pages using <Link>, usePathname(), and clsx
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
@@ -13,8 +12,10 @@ interface NavLinkItem {
 const links: NavLinkItem[] = [
   { name: "Home", href: "/dashboard" },
   { name: "Tenders", href: "/dashboard/tenders" },
+  { name: "Upload Tender", href: "/tenders/new" },
   { name: "Invoices", href: "/dashboard/invoices" },
   { name: "Customers", href: "/dashboard/customers" },
+  { name: "Login", href: "/login" },
 ];
 
 export default function NavLinks() {
@@ -29,10 +30,10 @@ export default function NavLinks() {
             key={link.name}
             href={link.href}
             className={clsx(
-              "flex h-[48px] grow items-center justify-center gap-2 rounded-md bg-gray-50 p-3 text-sm font-medium hover:bg-sky-100 hover:text-blue-600 md:flex-none md:justify-start md:p-2 md:px-3",
-              {
-                "bg-sky-100 text-blue-600": isActive,
-              }
+              "flex h-[44px] grow items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors md:flex-none md:justify-start",
+              isActive
+                ? "border-indigo-500/50 bg-indigo-600/20 text-sky-300"
+                : "border-transparent bg-slate-900 text-slate-300 hover:border-slate-700 hover:bg-slate-800 hover:text-white"
             )}
           >
             <span>{link.name}</span>
