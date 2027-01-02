@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { authRequest } from "@/app/lib/skeleton-api";
+import { ApiError, authRequest } from "@/app/lib/skeleton-api";
 import AcmeLogo from "@/app/ui/acme-logo";
-import { lusitana } from "@/app/ui/fonts";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,35 +22,47 @@ export default function LoginPage() {
       await authRequest(mode, email, password);
       router.push("/tenders/new");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      if (err instanceof ApiError && (err.status === 401 || err.status === 409 || err.status === 400)) {
+        setError(
+          err.status === 409
+            ? "An account with this email already exists."
+            : err.status === 401
+            ? "Invalid email or password."
+            : "Please check your details and try again."
+        );
+      } else {
+        setError("Unable to complete authentication right now. Please try again.");
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-slate-100">
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-8 shadow-2xl shadow-black/40">
-        <div className="mb-6 flex items-center justify-between">
+    <main className="flex min-h-screen items-center justify-center bg-[#0f1115] p-6 text-neutral-100">
+      <div className="w-full max-w-md rounded-lg border border-neutral-800 bg-[#161920] p-6">
+        <div className="mb-6 flex items-center justify-between gap-4">
           <AcmeLogo />
-          <Link href="/" className="text-sm text-sky-400 hover:text-sky-300 hover:underline">
-            &larr; Home
+          <Link
+            href="/"
+            className="text-sm text-blue-400 transition-colors duration-150 hover:text-blue-300"
+          >
+            Home
           </Link>
         </div>
 
-        <h1 className={`${lusitana.className} text-2xl font-bold text-white`}>
+        <h1 className="text-2xl font-semibold text-neutral-100">
           {mode === "login" ? "Sign in" : "Create account"}
         </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Required to upload tenders, view clause classifications, and test
-          Stripe checkout.
+        <p className="mt-1 text-sm text-neutral-400">
+          Sign in to upload tender documents and review compliance reports.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
             <label
               htmlFor="auth-email"
-              className="mb-1 block text-xs font-medium text-slate-300"
+              className="mb-1 block text-xs font-medium text-neutral-300"
             >
               Email
             </label>
@@ -62,14 +73,14 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-md border border-neutral-700 bg-[#0f1115] px-3 py-2 text-sm text-neutral-100 placeholder-neutral-500 focus:border-blue-500 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="auth-password"
-              className="mb-1 block text-xs font-medium text-slate-300"
+              className="mb-1 block text-xs font-medium text-neutral-300"
             >
               Password
             </label>
@@ -81,12 +92,12 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 6 characters"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-md border border-neutral-700 bg-[#0f1115] px-3 py-2 text-sm text-neutral-100 placeholder-neutral-500 focus:border-blue-500 focus:outline-none"
             />
           </div>
 
           {error && (
-            <div className="rounded-lg border border-red-500/40 bg-red-950/50 p-3 text-sm text-red-300">
+            <div className="rounded-md border border-red-500/40 bg-red-950/30 p-3 text-sm text-red-300">
               {error}
             </div>
           )}
@@ -94,7 +105,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-60"
+            className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-blue-500 disabled:opacity-60"
           >
             {submitting
               ? "Please wait..."
@@ -104,7 +115,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 text-center text-sm text-slate-400">
+        <div className="mt-6 text-center text-sm text-neutral-400">
           {mode === "login" ? (
             <>
               Need an account?{" "}
@@ -114,7 +125,7 @@ export default function LoginPage() {
                   setMode("register");
                   setError(null);
                 }}
-                className="font-medium text-sky-400 hover:text-sky-300 hover:underline"
+                className="font-medium text-blue-400 transition-colors duration-150 hover:text-blue-300"
               >
                 Register
               </button>
@@ -128,7 +139,7 @@ export default function LoginPage() {
                   setMode("login");
                   setError(null);
                 }}
-                className="font-medium text-sky-400 hover:text-sky-300 hover:underline"
+                className="font-medium text-blue-400 transition-colors duration-150 hover:text-blue-300"
               >
                 Log in
               </button>

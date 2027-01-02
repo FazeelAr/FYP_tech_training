@@ -15,6 +15,7 @@ Routes:
 import hashlib
 import hmac
 import html
+import logging
 import os
 import secrets
 from collections.abc import Generator
@@ -25,6 +26,7 @@ from uuid import uuid4
 from dotenv import load_dotenv
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Depends,
     FastAPI,
     File,
@@ -70,6 +72,7 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx"}
 
 serializer = URLSafeTimedSerializer(SESSION_SECRET, salt="tender-skeleton-session")
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Week 6: Walking Skeleton"])
 
 
@@ -276,11 +279,16 @@ def get_me(user: User = Depends(require_login)):
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def upload_tender(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     user: User = Depends(require_login),
     db: Session = Depends(get_skeleton_db),
 ):
-    """Save uploaded PDF/DOCX, create DB row (status='processing'), and enqueue Celery job."""
+    """Save uploaded PDF/DOCX, create DB row (status='processing'), and queue background job.
+
+    Uses Celery + Redis when `REDIS_URL` is configured and reachable; otherwise falls back
+    to FastAPI `BackgroundTasks` so single-container deployments (e.g., FastAPI Cloud) still work.
+    """
     if not file.filename:
         raise HTTPException(status_code=400, detail="Uploaded file must have a filename.")
 
@@ -304,17 +312,27 @@ async def upload_tender(
     db.commit()
     db.refresh(tender)
 
-    # Enqueue background job on Redis via Celery (.delay) — returns immediately
+    if os.getenv("REDIS_URL"):
+        try:
+            process_tender.delay(tender.id, saved_path)
+            return UploadAcceptedResponse(tender_id=tender.id, status="processing")
+        except Exception:
+            logger.exception(
+                "Could not enqueue Celery task for tender %s; falling back to BackgroundTasks.",
+                tender.id,
+            )
+
     try:
-        process_tender.delay(tender.id, saved_path)
-    except Exception as exc:
+        background_tasks.add_task(process_tender, tender.id, saved_path)
+    except Exception:
+        logger.exception("Failed to schedule background processing for tender %s.", tender.id)
         tender.status = "failed"
-        tender.error_message = f"Could not enqueue Celery task (is Redis running?): {exc}"
+        tender.error_message = "Something went wrong while starting tender processing. Please try again later."
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=tender.error_message,
-        ) from exc
+            detail="Something went wrong while processing your upload. Please try again later.",
+        )
 
     return UploadAcceptedResponse(tender_id=tender.id, status="processing")
 
@@ -486,12 +504,10 @@ def create_checkout(user: User = Depends(require_login)):
     """Create a Stripe Checkout Session in test mode (£10.00 GBP) and return its URL."""
     secret_key = os.getenv("STRIPE_SECRET_KEY")
     if not secret_key:
+        logger.error("STRIPE_SECRET_KEY is not configured.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "STRIPE_SECRET_KEY is not set. Add your test key "
-                "(STRIPE_SECRET_KEY=sk_test_...) to .env and restart the server."
-            ),
+            detail="Payment service is temporarily unavailable. Please try again later.",
         )
 
     import stripe
@@ -515,11 +531,12 @@ def create_checkout(user: User = Depends(require_login)):
             success_url=f"{FRONTEND_URL}/success",
             cancel_url=f"{FRONTEND_URL}/cancel",
         )
-    except Exception as exc:
+    except Exception:
+        logger.exception("Stripe Checkout session creation failed for user %s.", user.id)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Stripe Checkout session creation failed: {exc}",
-        ) from exc
+            detail="Unable to start checkout right now. Please try again later.",
+        )
 
     if not session.url:
         raise HTTPException(

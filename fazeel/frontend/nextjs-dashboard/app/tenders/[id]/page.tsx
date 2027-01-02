@@ -5,7 +5,7 @@ export default function UploadedTenderDetailPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto min-h-screen max-w-5xl bg-slate-950 p-6 text-sm text-slate-400">
+        <div className="mx-auto min-h-screen max-w-5xl bg-[#0f1115] p-6 text-sm text-neutral-400">
           Loading tender analysis...
         </div>
       }

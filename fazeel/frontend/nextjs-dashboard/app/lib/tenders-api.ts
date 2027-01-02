@@ -1,4 +1,3 @@
-// Client/server API helper for fazeel/backend/tender_notices_api.py
 import type { TenderNotice, TenderSearchFilters } from "@/app/lib/definitions";
 
 export const API_BASE_URL =
@@ -23,7 +22,7 @@ export async function searchTenders(
   );
 
   if (!response.ok) {
-    throw new Error(`API returned ${response.status} ${response.statusText}`);
+    throw new Error("Unable to load tender notices.");
   }
 
   return (await response.json()) as TenderNotice[];
@@ -39,7 +38,7 @@ export async function fetchTenderById(id: string): Promise<TenderNotice | null> 
   }
 
   if (!response.ok) {
-    throw new Error(`API returned ${response.status} ${response.statusText}`);
+    throw new Error("Unable to load tender notice.");
   }
 
   return (await response.json()) as TenderNotice;

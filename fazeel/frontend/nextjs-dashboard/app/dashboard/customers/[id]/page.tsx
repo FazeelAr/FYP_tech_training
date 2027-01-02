@@ -7,7 +7,6 @@ import {
   fetchInvoicesByCustomer,
   formatCurrency,
 } from "@/app/lib/data";
-import { lusitana } from "@/app/ui/fonts";
 
 export async function generateStaticParams() {
   const customers = await fetchCustomers();
@@ -31,63 +30,73 @@ export default async function CustomerDetailPage({
   }
 
   return (
-    <main>
+    <main className="space-y-6">
       <Link
         href="/dashboard/customers"
-        className="mb-4 inline-block text-sm font-medium text-sky-400 hover:text-sky-300 hover:underline"
+        className="inline-block text-sm font-medium text-blue-400 transition-colors duration-150 hover:text-blue-300"
       >
-        &larr; Back to Customers
+        Back to customers
       </Link>
 
-      <div className="mb-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
-        <h1 className={`${lusitana.className} text-2xl font-bold text-white md:text-3xl`}>
+      <div className="rounded-lg border border-neutral-800 bg-[#161920] p-6">
+        <h1 className="text-2xl font-semibold text-neutral-100">
           {customer.name}
         </h1>
-        <p className="mt-1 text-slate-300">{customer.organization}</p>
-        <p className="mt-2 text-sm text-slate-400">{customer.email}</p>
+        <p className="mt-1 text-sm text-neutral-300">{customer.organization}</p>
+        <p className="mt-2 text-sm text-neutral-400">{customer.email}</p>
       </div>
 
-      <h2 className={`${lusitana.className} mb-3 text-xl font-bold text-white`}>
-        Invoices ({customerInvoices.length})
-      </h2>
+      <section>
+        <h2 className="mb-3 text-lg font-semibold text-neutral-100">
+          Invoices ({customerInvoices.length})
+        </h2>
 
-      {customerInvoices.length === 0 ? (
-        <p className="text-sm text-slate-400">No invoices for this customer yet.</p>
-      ) : (
-        <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900">
-          {customerInvoices.map((invoice) => (
+        {customerInvoices.length === 0 ? (
+          <div className="rounded-lg border border-neutral-800 bg-[#161920] p-6 text-sm text-neutral-400">
+            No invoices are recorded for this customer yet.{" "}
             <Link
-              key={invoice.id}
-              href={`/dashboard/invoices/${invoice.id}`}
-              className="flex items-center justify-between px-4 py-3 hover:bg-slate-800/70"
+              href="/dashboard/invoices"
+              className="font-medium text-blue-400 hover:underline"
             >
-              <div>
-                <p className="font-mono text-sm font-medium text-sky-400">
-                  {invoice.id}
-                </p>
-                <p className="text-xs text-slate-400">
-                  {invoice.date} &middot; {invoice.description}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span
-                  className={clsx(
-                    "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
-                    invoice.status === "paid"
-                      ? "bg-emerald-500/15 text-emerald-300"
-                      : "bg-slate-700/60 text-slate-300"
-                  )}
-                >
-                  {invoice.status}
-                </span>
-                <span className="font-medium text-slate-100">
-                  {formatCurrency(invoice.amount)}
-                </span>
-              </div>
+              View all invoices
             </Link>
-          ))}
-        </div>
-      )}
+          </div>
+        ) : (
+          <div className="divide-y divide-neutral-800 rounded-lg border border-neutral-800 bg-[#161920]">
+            {customerInvoices.map((invoice) => (
+              <Link
+                key={invoice.id}
+                href={`/dashboard/invoices/${invoice.id}`}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-neutral-800/50"
+              >
+                <div className="min-w-0">
+                  <p className="font-mono text-sm font-medium text-blue-400">
+                    {invoice.id}
+                  </p>
+                  <p className="text-xs text-neutral-400">
+                    {invoice.date} &middot; {invoice.description}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span
+                    className={clsx(
+                      "inline-flex items-center rounded-md px-2 py-1 text-xs font-medium capitalize",
+                      invoice.status === "paid"
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "bg-amber-500/15 text-amber-300"
+                    )}
+                  >
+                    {invoice.status}
+                  </span>
+                  <span className="font-medium text-neutral-100">
+                    {formatCurrency(invoice.amount)}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
     </main>
   );
 }

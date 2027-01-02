@@ -5,7 +5,7 @@ export default function TenderDetailPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-400">
+        <div className="rounded-lg border border-neutral-800 bg-[#161920] p-6 text-sm text-neutral-400">
           Loading tender notice...
         </div>
       }

@@ -281,21 +281,20 @@ def classify_clause(
             return _classify_with_gemini(
                 clause_text, system_prompt, prompt_version, gemini_model
             )
-        except Exception as gemini_error:
+        except Exception:
+            logger.exception(
+                "Both Claude (%s) and Gemini fallback failed during clause classification.",
+                claude_error,
+            )
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=(
-                    f"Claude unavailable ({claude_error}) and Gemini fallback failed "
-                    f"({gemini_error})."
-                ),
-            ) from gemini_error
+                detail="Clause classification service is temporarily unavailable. Please try again later.",
+            )
 
+    logger.error("No working LLM provider available. Claude error: %s", claude_error)
     raise HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail=(
-            f"No working LLM provider available. Claude error: {claude_error}; "
-            "neither GEMINI_API_KEY nor GOOGLE_API_KEY is set."
-        ),
+        detail="Clause classification service is temporarily unavailable. Please try again later.",
     )
 
 

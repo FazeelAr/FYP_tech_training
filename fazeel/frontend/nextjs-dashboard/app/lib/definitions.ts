@@ -11,7 +11,7 @@ export interface Invoice {
   id: string;
   customerId: string;
   customerName: string;
-  amount: number; // stored in cents, matching the Next.js Learn course
+  amount: number; // stored in cents
   status: InvoiceStatus;
   date: string;
   description: string;
@@ -24,7 +24,6 @@ export interface DashboardSummary {
   totalPending: number;
 }
 
-// Matches TenderNoticeResponse in fazeel/backend/tender_notices_api.py
 export interface TenderNotice {
   id: number;
   reference_no: string;

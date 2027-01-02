@@ -23,6 +23,7 @@ dependencies = [
     "redis>=5.0.0",
     "stripe>=11.0.0",
     "itsdangerous>=2.2.0",
+    "packaging>=24.0",
 ]
 
 [tool.fastapi]

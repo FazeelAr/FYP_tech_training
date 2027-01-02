@@ -1,8 +1,0 @@
-/* Chapter 2: CSS Modules example (dark theme accent) */
-.shape {
-  height: 0;
-  width: 0;
-  border-bottom: 30px solid #38bdf8;
-  border-left: 20px solid transparent;
-  border-right: 20px solid transparent;
-}

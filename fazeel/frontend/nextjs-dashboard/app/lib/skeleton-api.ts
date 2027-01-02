@@ -1,4 +1,3 @@
-// Week 6: Walking Skeleton API client (uses HttpOnly session cookies)
 export const SKELETON_API_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -38,13 +37,16 @@ export class ApiError extends Error {
 }
 
 async function parseErrorMessage(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { detail?: string };
-    if (body.detail) return body.detail;
-  } catch {
-    // ignore non-JSON body
+  if (response.status === 401) {
+    return "Invalid credentials or session expired.";
   }
-  return `${response.status} ${response.statusText}`;
+  if (response.status === 409) {
+    return "An account with this email already exists.";
+  }
+  if (response.status === 400) {
+    return "Please check your input and try again.";
+  }
+  return "Request failed. Please try again later.";
 }
 
 export async function getCurrentUser(): Promise<AuthUser | null> {

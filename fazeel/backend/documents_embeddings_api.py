@@ -6,8 +6,11 @@ Or used as a router mounted into `fazeel/backend/tender_notices_api.py`.
 """
 
 import io
+import logging
 import os
 import re
+
+logger = logging.getLogger(__name__)
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -187,25 +190,23 @@ def _open_pgvector_connection():
 
     try:
         conn = psycopg.connect(_get_psycopg_dsn(), autocommit=True)
-    except Exception as exc:
+    except Exception:
+        logger.exception("Could not connect to PostgreSQL for pgvector operations.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Could not connect to PostgreSQL: {exc}",
-        ) from exc
+            detail="Vector search service is temporarily unavailable. Please try again later.",
+        )
 
     try:
         with conn.cursor() as cur:
             cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
-    except Exception as exc:
+    except Exception:
         conn.close()
+        logger.exception("pgvector extension ('vector') is not available on PostgreSQL server.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "The pgvector extension ('vector') is not available on this PostgreSQL server. "
-                "Install pgvector for your Postgres version first, then retry. "
-                f"Original error: {exc}"
-            ),
-        ) from exc
+            detail="Vector search service is temporarily unavailable. Please try again later.",
+        )
 
     register_vector(conn)
 

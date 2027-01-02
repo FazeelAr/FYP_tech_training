@@ -5,7 +5,10 @@ Run the worker with:
 (Use `--pool=solo` on Windows; omit it on Linux/Docker.)
 """
 
+import logging
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 try:
     from fazeel.backend.celery_app import celery_app
@@ -91,11 +94,14 @@ def process_tender(tender_id: int, file_path: str) -> dict:
 
     except Exception as exc:
         db.rollback()
+        logger.exception("Tender processing failed for tender_id=%s.", tender_id)
         tender = db.query(UploadedTender).filter(UploadedTender.id == tender_id).first()
         if tender is not None:
             tender.status = "failed"
-            tender.error_message = str(exc)
+            tender.error_message = (
+                "An error occurred while processing this tender. Please try again later."
+            )
             db.commit()
-        return {"tender_id": tender_id, "status": "failed", "error": str(exc)}
+        return {"tender_id": tender_id, "status": "failed"}
     finally:
         db.close()
