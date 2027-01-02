@@ -1,4 +1,5 @@
 import uvicorn
+import logging
 import os
 from collections.abc import Generator
 from contextlib import asynccontextmanager
@@ -8,9 +9,14 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from fazeel.backend.clause_classifier_api import router as classifier_router
-from fazeel.backend.documents_embeddings_api import router as documents_router
-from fazeel.backend.walking_skeleton_api import router as skeleton_router
+try:
+    from fazeel.backend.clause_classifier_api import router as classifier_router
+    from fazeel.backend.documents_embeddings_api import router as documents_router
+    from fazeel.backend.walking_skeleton_api import router as skeleton_router
+except ImportError:
+    from clause_classifier_api import router as classifier_router
+    from documents_embeddings_api import router as documents_router
+    from walking_skeleton_api import router as skeleton_router
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Date, DateTime, Float, Integer, String, Text, create_engine, func, or_, true
 from sqlalchemy.exc import IntegrityError
@@ -83,9 +89,19 @@ class TenderNoticeResponse(TenderNoticeCreate):
 # ---------------------------------------------------------------------------
 # 4. FastAPI App & Lifespan (creates table on startup)
 # ---------------------------------------------------------------------------
+logger = logging.getLogger(__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    try:
+        Base.metadata.create_all(bind=engine)
+    except Exception as exc:
+        logger.warning(
+            "Database unavailable at startup (%s). "
+            "Set DATABASE_URL to enable database-backed routes.",
+            exc,
+        )
     yield
 
 
