@@ -8,6 +8,7 @@ import {
   ApiError,
   type UploadedTenderDetail,
   getCurrentUser,
+  getTenderReportPdfUrl,
   getUploadedTender,
 } from "@/app/lib/skeleton-api";
 import { lusitana } from "@/app/ui/fonts";
@@ -75,7 +76,7 @@ export default function UploadedTenderDetail() {
     <main className="mx-auto min-h-screen max-w-5xl space-y-6 bg-slate-950 p-6 text-slate-100">
       <Link
         href="/tenders/new"
-        className="inline-block text-sm font-medium text-sky-400 hover:text-sky-300 hover:underline"
+        className="inline-block text-sm font-medium text-sky-400 hover:text-sky-300 hover:underline print:hidden"
       >
         &larr; Back to Upload Tender
       </Link>
@@ -111,9 +112,29 @@ export default function UploadedTenderDetail() {
                 Job #{tender.id} &middot;{" "}
                 {new Date(tender.created_at).toLocaleString()}
               </p>
-              <h1 className={`${lusitana.className} mt-1 text-2xl font-bold text-white md:text-3xl`}>
-                {tender.filename}
-              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-3">
+                <h1 className={`${lusitana.className} text-2xl font-bold text-white md:text-3xl`}>
+                  {tender.filename}
+                </h1>
+                {tender.status === "done" && (
+                  <>
+                    <a
+                      href={getTenderReportPdfUrl(tender.id)}
+                      download
+                      className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 print:hidden"
+                    >
+                      Download PDF
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-700 print:hidden"
+                    >
+                      Print
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
             <span
               className={clsx(
