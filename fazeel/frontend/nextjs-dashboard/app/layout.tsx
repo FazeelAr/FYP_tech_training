@@ -3,8 +3,8 @@ import "@/app/globals.css";
 import { inter } from "@/app/ui/fonts";
 
 export const metadata: Metadata = {
-  title: "TenderPulse — Tender Readiness Dashboard",
-  description: "AI Tender Readiness and Response Platform (Chapters 1–5 & Walking Skeleton).",
+  title: "TenderPulse",
+  description: "Tender notices, document analysis, and compliance review dashboard.",
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${inter.className} min-h-screen bg-slate-950 text-slate-100 antialiased`}>
+      <body className={`${inter.className} min-h-screen bg-[#0f1115] text-sm text-neutral-100 antialiased md:text-base`}>
         {children}
       </body>
     </html>

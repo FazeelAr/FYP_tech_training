@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import clsx from "clsx";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { getCurrentUser, logoutUser } from "@/app/lib/skeleton-api";
 
 interface NavLinkItem {
   name: string;
@@ -15,11 +17,40 @@ const links: NavLinkItem[] = [
   { name: "Upload Tender", href: "/tenders/new" },
   { name: "Invoices", href: "/dashboard/invoices" },
   { name: "Customers", href: "/dashboard/customers" },
-  { name: "Login", href: "/login" },
 ];
 
-export default function NavLinks() {
+export default function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getCurrentUser()
+      .then((user) => {
+        if (active) setIsLoggedIn(Boolean(user));
+      })
+      .catch(() => {
+        if (active) setIsLoggedIn(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await logoutUser();
+    } finally {
+      setIsLoggedIn(false);
+      setLoggingOut(false);
+      onNavigate?.();
+      router.push("/login");
+    }
+  }
 
   return (
     <>
@@ -29,17 +60,42 @@ export default function NavLinks() {
           <Link
             key={link.name}
             href={link.href}
+            onClick={onNavigate}
             className={clsx(
-              "flex h-[44px] grow items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors md:flex-none md:justify-start",
+              "flex h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors duration-150",
               isActive
-                ? "border-indigo-500/50 bg-indigo-600/20 text-sky-300"
-                : "border-transparent bg-slate-900 text-slate-300 hover:border-slate-700 hover:bg-slate-800 hover:text-white"
+                ? "bg-blue-600/15 text-blue-400"
+                : "text-neutral-300 hover:bg-neutral-800 hover:text-neutral-100"
             )}
           >
-            <span>{link.name}</span>
+            {link.name}
           </Link>
         );
       })}
+
+      {isLoggedIn ? (
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="flex h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-neutral-300 transition-colors duration-150 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-60"
+        >
+          {loggingOut ? "Logging out..." : "Logout"}
+        </button>
+      ) : (
+        <Link
+          href="/login"
+          onClick={onNavigate}
+          className={clsx(
+            "flex h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors duration-150",
+            pathname === "/login"
+              ? "bg-blue-600/15 text-blue-400"
+              : "text-neutral-300 hover:bg-neutral-800 hover:text-neutral-100"
+          )}
+        >
+          Login
+        </Link>
+      )}
     </>
   );
 }

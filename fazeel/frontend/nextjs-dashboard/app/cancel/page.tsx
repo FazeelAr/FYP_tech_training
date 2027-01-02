@@ -1,21 +1,20 @@
 import Link from "next/link";
-import { lusitana } from "@/app/ui/fonts";
 
 export default function CheckoutCancelPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-slate-100">
-      <div className="max-w-md rounded-xl border border-slate-800 bg-slate-900 p-8 text-center">
-        <h1 className={`${lusitana.className} text-2xl font-bold text-white`}>
-          Checkout Cancelled
+    <main className="flex min-h-screen items-center justify-center bg-[#0f1115] p-6 text-neutral-100">
+      <div className="w-full max-w-md rounded-lg border border-neutral-800 bg-[#161920] p-6 text-center">
+        <h1 className="text-xl font-semibold text-neutral-100">
+          Checkout cancelled
         </h1>
-        <p className="mt-2 text-sm text-slate-400">
-          You cancelled the Stripe test checkout session.
+        <p className="mt-2 text-sm text-neutral-400">
+          Your checkout session was cancelled before completion.
         </p>
         <Link
           href="/tenders/new"
-          className="mt-6 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          className="mt-6 inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-blue-500"
         >
-          Back to Upload Tender
+          Back to uploaded tenders
         </Link>
       </div>
     </main>

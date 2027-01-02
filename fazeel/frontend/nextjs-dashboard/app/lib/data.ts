@@ -1,5 +1,3 @@
-// Next.js Learn Course: Data Fetching layer (async Server Component helpers)
-// In production, replace these in-memory arrays with SQL / ORM queries or fetch() calls.
 import type { Customer, DashboardSummary, Invoice } from "@/app/lib/definitions";
 
 const customers: Customer[] = [
