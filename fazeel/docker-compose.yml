@@ -31,6 +31,7 @@ services:
     build:
       context: ..
       dockerfile: fazeel/backend/Dockerfile
+    command: uvicorn fazeel.backend.tender_notices_api:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/fazeel/backend
     env_file:
       - ../.env
     environment:
@@ -39,6 +40,7 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
     volumes:
+      - ./backend:/app/fazeel/backend
       - uploads_data:/app/fazeel/backend/uploads
     ports:
       - "8000:8000"
@@ -59,6 +61,7 @@ services:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-tenders_db}
       REDIS_URL: redis://redis:6379/0
     volumes:
+      - ./backend:/app/fazeel/backend
       - uploads_data:/app/fazeel/backend/uploads
     depends_on:
       postgres:
@@ -72,8 +75,14 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    command: npm run dev
     environment:
       NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend/nextjs-dashboard:/app
+      - /app/node_modules
+      - /app/.next
     ports:
       - "3000:3000"
     depends_on:

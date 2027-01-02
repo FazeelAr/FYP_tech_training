@@ -9,7 +9,10 @@ Can be run standalone:
 Or mounted into `fazeel/backend/tender_notices_api.py`.
 """
 
+import json
+import logging
 import os
+import time
 from typing import Literal
 
 from dotenv import load_dotenv
@@ -22,6 +25,17 @@ load_dotenv()
 # Constants & Outcome Enum
 # ---------------------------------------------------------------------------
 DEFAULT_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-helium")
+GEMINI_FALLBACK_MODELS = [
+    m.strip()
+    for m in os.getenv(
+        "GEMINI_FALLBACK_MODELS",
+        f"{DEFAULT_GEMINI_MODEL},gemini-3.5-flash-lite",
+    ).split(",")
+    if m.strip()
+]
+
+logger = logging.getLogger(__name__)
 
 OUTCOMES: list[str] = [
     "no_restriction_found",
@@ -87,34 +101,157 @@ router = APIRouter(prefix="/classifier", tags=["Week 5: Clause Classification"])
 
 
 # ---------------------------------------------------------------------------
-# Claude API Client & Classification Logic
+# Claude (Primary) & Gemini (Fallback) Classification Logic
 # ---------------------------------------------------------------------------
-def _get_anthropic_client():
-    """Return an Anthropic client reading ANTHROPIC_API_KEY from the environment."""
-    api_key = os.getenv("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "ANTHROPIC_API_KEY is not set. Add it to your .env file "
-                "(e.g., ANTHROPIC_API_KEY=sk-ant-...) and restart the server."
-            ),
-        )
-
-    try:
-        import anthropic
-    except ImportError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="anthropic package is not installed. Run: uv pip install anthropic",
-        ) from exc
-
-    return anthropic.Anthropic(api_key=api_key)
-
-
 def is_verbatim_citation(citation: str, source_clause: str) -> bool:
     """Return True if `citation` is an exact non-empty substring of `source_clause`."""
     return bool(citation) and citation in source_clause
+
+
+def _build_classification_result(
+    data: dict,
+    clause_text: str,
+    prompt_version: PromptVersion,
+    model_name: str,
+    provider: Literal["claude", "gemini"],
+) -> dict:
+    outcome = data.get("outcome")
+    if outcome not in OUTCOMES:
+        raise ValueError(f"Invalid outcome returned by {provider}: {outcome!r}")
+    citation = str(data.get("citation", ""))
+    confidence = data.get("confidence")
+    if confidence not in ("low", "medium", "high"):
+        confidence = None
+    return {
+        "outcome": outcome,
+        "citation": citation,
+        "confidence": confidence,
+        "citation_is_verbatim": is_verbatim_citation(citation, clause_text),
+        "prompt_version": prompt_version,
+        "model": model_name,
+        "provider": provider,
+    }
+
+
+def _classify_with_claude(
+    clause_text: str,
+    system_prompt: str,
+    prompt_version: PromptVersion,
+    model: str | None = None,
+) -> dict:
+    """Classify a clause using Anthropic Claude forced tool use."""
+    api_key = os.getenv("ANTHROPIC_API_KEY")
+    if not api_key:
+        raise RuntimeError("ANTHROPIC_API_KEY is not set.")
+
+    import anthropic
+
+    client = anthropic.Anthropic(api_key=api_key)
+    selected_model = model or DEFAULT_MODEL
+
+    message = client.messages.create(
+        model=selected_model,
+        max_tokens=500,
+        system=system_prompt,
+        tools=[CLASSIFIER_TOOL],
+        tool_choice={"type": "tool", "name": "classify_clause"},
+        messages=[{"role": "user", "content": clause_text}],
+    )
+
+    for block in message.content:
+        if block.type == "tool_use" and block.name == "classify_clause":
+            return _build_classification_result(
+                dict(block.input),
+                clause_text,
+                prompt_version,
+                selected_model,
+                "claude",
+            )
+
+    raise ValueError("No tool_use block named 'classify_clause' returned by Claude.")
+
+
+def _get_gemini_api_key() -> str | None:
+    """Return GEMINI_API_KEY or GOOGLE_API_KEY from env, stripping whitespace/quotes."""
+    raw = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    cleaned = raw.strip().strip('"').strip("'") if raw else ""
+    return cleaned or None
+
+
+def _classify_with_gemini(
+    clause_text: str,
+    system_prompt: str,
+    prompt_version: PromptVersion,
+    model: str | None = None,
+) -> dict:
+    """Fallback classifier using Google Gemini structured JSON output."""
+    api_key = _get_gemini_api_key()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY / GOOGLE_API_KEY is not set.")
+
+    from google import genai
+    from google.genai import types
+
+    class _GeminiClauseResult(BaseModel):
+        outcome: OutcomeLiteral
+        citation: str
+        confidence: ConfidenceLiteral
+
+    client = genai.Client(api_key=api_key)
+    candidate_models = [model] if model else list(dict.fromkeys(GEMINI_FALLBACK_MODELS))
+    last_error: Exception | None = None
+
+    for candidate_model in candidate_models:
+        for attempt in range(3):
+            try:
+                response = client.models.generate_content(
+                    model=candidate_model,
+                    contents=clause_text,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        response_mime_type="application/json",
+                        response_schema=_GeminiClauseResult,
+                        temperature=0.0,
+                    ),
+                )
+                raw_text = (response.text or "").strip()
+                if not raw_text:
+                    raise ValueError(f"{candidate_model} returned an empty response.")
+
+                data = json.loads(raw_text)
+                return _build_classification_result(
+                    data,
+                    clause_text,
+                    prompt_version,
+                    candidate_model,
+                    "gemini",
+                )
+            except Exception as exc:
+                last_error = exc
+                msg = str(exc)
+                is_transient = any(
+                    code in msg for code in ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "500")
+                )
+                if is_transient and attempt < 2:
+                    delay = 2 ** attempt
+                    logger.warning(
+                        "Gemini %s transient error (%s); retrying in %ss...",
+                        candidate_model,
+                        msg[:120],
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                if is_transient:
+                    logger.warning(
+                        "Gemini %s unavailable (%s); trying next fallback model...",
+                        candidate_model,
+                        msg[:120],
+                    )
+                    break
+                raise
+
+    raise last_error or RuntimeError("All Gemini fallback models failed.")
 
 
 def classify_clause(
@@ -122,44 +259,43 @@ def classify_clause(
     prompt_version: PromptVersion = "detailed",
     model: str | None = None,
 ) -> dict:
-    """Classify a single tender clause using forced tool use (`classify_clause`)."""
-    client = _get_anthropic_client()
+    """Classify a clause with Claude first, falling back to Gemini if Claude is unavailable."""
     system_prompt = (
         SYSTEM_PROMPT_DETAILED if prompt_version == "detailed" else SYSTEM_PROMPT_BASELINE
     )
-    selected_model = model or DEFAULT_MODEL
 
-    try:
-        message = client.messages.create(
-            model=selected_model,
-            max_tokens=500,
-            system=system_prompt,
-            tools=[CLASSIFIER_TOOL],
-            tool_choice={"type": "tool", "name": "classify_clause"},
-            messages=[{"role": "user", "content": clause_text}],
-        )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Claude API call failed: {exc}",
-        ) from exc
+    claude_error: Exception | None = None
+    if os.getenv("ANTHROPIC_API_KEY"):
+        try:
+            return _classify_with_claude(clause_text, system_prompt, prompt_version, model)
+        except Exception as exc:
+            claude_error = exc
+            logger.warning("Claude classification failed (%s); falling back to Gemini.", exc)
+    else:
+        claude_error = RuntimeError("ANTHROPIC_API_KEY is not set.")
 
-    for block in message.content:
-        if block.type == "tool_use" and block.name == "classify_clause":
-            data = dict(block.input)
-            citation = str(data.get("citation", ""))
-            return {
-                "outcome": data["outcome"],
-                "citation": citation,
-                "confidence": data.get("confidence"),
-                "citation_is_verbatim": is_verbatim_citation(citation, clause_text),
-                "prompt_version": prompt_version,
-                "model": selected_model,
-            }
+    if _get_gemini_api_key():
+        try:
+            # Don't pass a Claude model override into Gemini
+            gemini_model = model if (model and model.startswith("gemini")) else None
+            return _classify_with_gemini(
+                clause_text, system_prompt, prompt_version, gemini_model
+            )
+        except Exception as gemini_error:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=(
+                    f"Claude unavailable ({claude_error}) and Gemini fallback failed "
+                    f"({gemini_error})."
+                ),
+            ) from gemini_error
 
     raise HTTPException(
-        status_code=status.HTTP_502_BAD_GATEWAY,
-        detail="No tool_use block named 'classify_clause' returned by Claude.",
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=(
+            f"No working LLM provider available. Claude error: {claude_error}; "
+            "neither GEMINI_API_KEY nor GOOGLE_API_KEY is set."
+        ),
     )
 
 
@@ -198,6 +334,7 @@ class ClassifyResponse(BaseModel):
     citation_is_verbatim: bool
     prompt_version: PromptVersion
     model: str
+    provider: Literal["claude", "gemini"] = "claude"
 
 
 class BatchClassifyRequest(BaseModel):
@@ -222,11 +359,15 @@ class EvaluateRequest(BaseModel):
 # ---------------------------------------------------------------------------
 @router.get("/outcomes")
 def list_outcomes():
-    """Return the four valid classification outcomes and their descriptions."""
+    """Return the four valid classification outcomes and configured providers."""
     return {
         "outcomes": OUTCOMES,
-        "model": DEFAULT_MODEL,
-        "api_key_configured": bool(os.getenv("ANTHROPIC_API_KEY")),
+        "primary_provider": "claude",
+        "primary_model": DEFAULT_MODEL,
+        "claude_configured": bool(os.getenv("ANTHROPIC_API_KEY")),
+        "fallback_provider": "gemini",
+        "fallback_model": DEFAULT_GEMINI_MODEL,
+        "gemini_configured": bool(_get_gemini_api_key()),
     }
 
 

@@ -13,7 +13,7 @@ COPY fazeel/backend /app/fazeel/backend
 RUN uv pip install --system --no-cache \
     fastapi uvicorn sqlalchemy psycopg2-binary "psycopg[binary]" \
     python-dotenv python-multipart pymupdf python-docx pgvector \
-    anthropic celery redis stripe itsdangerous
+    anthropic google-genai celery redis stripe itsdangerous
 
 EXPOSE 8000
 

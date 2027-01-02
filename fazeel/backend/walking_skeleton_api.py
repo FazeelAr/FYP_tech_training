@@ -7,12 +7,14 @@ Routes:
 - GET  /auth/me               return logged-in user (or 401)
 - POST /skeleton/tenders      upload PDF/DOCX, create row, enqueue Celery job (.delay)
 - GET  /skeleton/tenders      list current user's uploaded tenders
-- GET  /skeleton/tenders/{id} poll status + requirement list (outcome + verbatim citation)
-- POST /checkout              create Stripe Checkout Session (test mode, £10.00 GBP)
+- GET  /skeleton/tenders/{id}            poll status + requirement list (outcome + verbatim citation)
+- GET  /skeleton/tenders/{id}/report.pdf download analysis report as a PDF file
+- POST /checkout                         create Stripe Checkout Session (test mode, £10.00 GBP)
 """
 
 import hashlib
 import hmac
+import html
 import os
 import secrets
 from collections.abc import Generator
@@ -336,6 +338,133 @@ def get_uploaded_tender(
             detail="Uploaded tender not found.",
         )
     return tender
+
+
+@router.get("/skeleton/tenders/{tender_id}/report.pdf")
+def download_tender_report_pdf(
+    tender_id: int,
+    user: User = Depends(require_login),
+    db: Session = Depends(get_skeleton_db),
+):
+    """Generate and download a formatted PDF report of the tender analysis."""
+    tender = (
+        db.query(UploadedTender)
+        .filter(UploadedTender.id == tender_id, UploadedTender.owner_id == user.id)
+        .first()
+    )
+    if tender is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Uploaded tender not found.",
+        )
+
+    pdf_bytes = _render_tender_report_pdf(tender, user.email)
+    safe_stem = "".join(
+        ch if ch.isalnum() or ch in ("-", "_") else "-"
+        for ch in Path(tender.filename).stem
+    ).strip("-") or f"tender-{tender.id}"
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_stem}-report.pdf"'
+        },
+    )
+
+
+def _render_tender_report_pdf(tender: UploadedTender, owner_email: str) -> bytes:
+    """Render an A4 multi-page PDF report using PyMuPDF Story (HTML/CSS -> PDF)."""
+    import io
+    import pymupdf
+
+    rows_html = []
+    for idx, req in enumerate(tender.requirements, start=1):
+        verbatim_note = (
+            ""
+            if req.citation_is_verbatim
+            else '<div class="warn">Not an exact verbatim substring</div>'
+        )
+        conf_note = (
+            f'<div class="meta">Confidence: {html.escape(req.confidence)}</div>'
+            if req.confidence
+            else ""
+        )
+        rows_html.append(
+            f"""
+            <tr>
+              <td class="num">{idx}</td>
+              <td>{html.escape(req.requirement_text)}</td>
+              <td>
+                <span class="badge">{html.escape(req.outcome)}</span>
+                {conf_note}
+              </td>
+              <td>&ldquo;{html.escape(req.citation)}&rdquo;{verbatim_note}</td>
+            </tr>
+            """
+        )
+
+    table_body = (
+        "".join(rows_html)
+        if rows_html
+        else '<tr><td colspan="4">No shall/must requirements extracted.</td></tr>'
+    )
+
+    report_html = f"""
+    <html>
+      <head>
+        <style>
+          body {{ font-family: sans-serif; font-size: 9.5pt; color: #0f172a; }}
+          h1 {{ font-size: 16pt; margin: 0 0 4pt 0; color: #0f172a; }}
+          .sub {{ font-size: 9pt; color: #475569; margin-bottom: 12pt; }}
+          table {{ width: 100%; border-collapse: collapse; margin-top: 8pt; }}
+          th {{ background: #e2e8f0; color: #0f172a; text-align: left; padding: 6pt; font-size: 8.5pt; border: 0.5pt solid #cbd5e1; }}
+          td {{ padding: 6pt; vertical-align: top; border: 0.5pt solid #cbd5e1; }}
+          .num {{ width: 22pt; text-align: center; color: #64748b; }}
+          .badge {{ font-weight: bold; font-size: 8.5pt; color: #1e293b; }}
+          .meta {{ font-size: 7.5pt; color: #64748b; margin-top: 2pt; }}
+          .warn {{ font-size: 7.5pt; color: #b91c1c; margin-top: 2pt; }}
+        </style>
+      </head>
+      <body>
+        <h1>Tender Analysis Report — {html.escape(tender.filename)}</h1>
+        <div class="sub">
+          Job #{tender.id} &bull; Status: {html.escape(tender.status)} &bull;
+          Owner: {html.escape(owner_email)} &bull;
+          Requirements: {len(tender.requirements)}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Requirement Text</th>
+              <th>Outcome</th>
+              <th>Citation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {table_body}
+          </tbody>
+        </table>
+      </body>
+    </html>
+    """
+
+    buf = io.BytesIO()
+    mediabox = pymupdf.paper_rect("a4")
+    where = mediabox + (36, 36, -36, -36)
+    story = pymupdf.Story(html=report_html)
+    writer = pymupdf.DocumentWriter(buf)
+
+    more = True
+    while more:
+        dev = writer.begin_page(mediabox)
+        more, _ = story.place(where)
+        story.draw(dev, None)
+        writer.end_page()
+
+    writer.close()
+    return buf.getvalue()
 
 
 # ---------------------------------------------------------------------------

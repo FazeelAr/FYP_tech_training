@@ -117,6 +117,10 @@ export async function getUploadedTender(
   return (await res.json()) as UploadedTenderDetail;
 }
 
+export function getTenderReportPdfUrl(id: string | number): string {
+  return `${SKELETON_API_URL}/skeleton/tenders/${encodeURIComponent(String(id))}/report.pdf`;
+}
+
 export async function createCheckoutSession(): Promise<{ url: string }> {
   const res = await fetch(`${SKELETON_API_URL}/checkout`, {
     method: "POST",
