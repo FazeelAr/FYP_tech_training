@@ -7,19 +7,34 @@ Run the worker with:
 
 from pathlib import Path
 
-from fazeel.backend.celery_app import celery_app
-from fazeel.backend.clause_classifier_api import classify_clause
-from fazeel.backend.documents_embeddings_api import (
-    extract_requirements,
-    parse_docx_bytes,
-    parse_pdf_bytes,
-)
-from fazeel.backend.walking_skeleton_models import (
-    SessionLocal,
-    TenderRequirement,
-    UploadedTender,
-    init_skeleton_tables,
-)
+try:
+    from fazeel.backend.celery_app import celery_app
+    from fazeel.backend.clause_classifier_api import classify_clause
+    from fazeel.backend.documents_embeddings_api import (
+        extract_requirements,
+        parse_docx_bytes,
+        parse_pdf_bytes,
+    )
+    from fazeel.backend.walking_skeleton_models import (
+        SessionLocal,
+        TenderRequirement,
+        UploadedTender,
+        init_skeleton_tables,
+    )
+except ImportError:
+    from celery_app import celery_app
+    from clause_classifier_api import classify_clause
+    from documents_embeddings_api import (
+        extract_requirements,
+        parse_docx_bytes,
+        parse_pdf_bytes,
+    )
+    from walking_skeleton_models import (
+        SessionLocal,
+        TenderRequirement,
+        UploadedTender,
+        init_skeleton_tables,
+    )
 
 
 def extract_text_from_path(file_path: str) -> str:

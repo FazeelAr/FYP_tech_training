@@ -39,13 +39,22 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from fazeel.backend.tasks import process_tender
-from fazeel.backend.walking_skeleton_models import (
-    SessionLocal,
-    UploadedTender,
-    User,
-    init_skeleton_tables,
-)
+try:
+    from fazeel.backend.tasks import process_tender
+    from fazeel.backend.walking_skeleton_models import (
+        SessionLocal,
+        UploadedTender,
+        User,
+        init_skeleton_tables,
+    )
+except ImportError:
+    from tasks import process_tender
+    from walking_skeleton_models import (
+        SessionLocal,
+        UploadedTender,
+        User,
+        init_skeleton_tables,
+    )
 
 load_dotenv()
 
@@ -105,13 +114,15 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 def set_session_cookie(response: Response, user_id: int) -> None:
     token = serializer.dumps({"user_id": user_id})
+    samesite = os.getenv("COOKIE_SAMESITE", "lax").lower()
+    secure = os.getenv("COOKIE_SECURE", "false").lower() == "true"
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
         max_age=SESSION_MAX_AGE_SECONDS,
         httponly=True,
-        samesite="lax",
-        secure=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+        samesite=samesite,  # "none" required for cross-site Vercel -> FastAPI Cloud
+        secure=secure or samesite == "none",
     )
 
 
